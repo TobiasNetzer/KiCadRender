@@ -3,7 +3,7 @@
 ![License](https://img.shields.io/github/license/TobiasNetzer/KiCadRender)
 ![GitHub release](https://img.shields.io/github/v/release/TobiasNetzer/KiCadRender)
 
-![KiCadRender with an isometric render of a KiCad demo board](docs/screenshot.png)
+![KiCadRender with an isometric render of a KiCad demo board](docs/Screenshot.png)
 
 KiCadRender is a desktop app for rendering KiCad boards to images. It is a front end for `kicad-cli pcb render`: set up
 the camera, lighting and image size, check the result in a live preview and export it as PNG or JPEG.
