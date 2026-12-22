@@ -1,0 +1,100 @@
+name: Release Build
+
+permissions:
+  contents: write
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-matrix:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: windows-latest
+            rid: win-x64
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 11.0.x
+
+    # The version comes from the tag: v1.2.3 -> 1.2.3. It ends up in KiCadRender.exe, from where the installer reads it.
+    - name: Get version from tag
+      run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      shell: bash
+
+    # The runners have no KiCad, so only the tests that do not need it run here
+    - name: Test
+      run: dotnet test tests/KiCadRender.Tests/KiCadRender.Tests.csproj -c Release --filter "Category!=RequiresKiCad"
+
+    # Publishing for a specific runtime identifier (RID) copies only the native
+    # libraries for that platform next to KiCadRender.exe, instead of a "runtimes"
+    # folder with binaries for every platform. The app stays framework-dependent.
+    - name: Publish
+      run: dotnet publish src/KiCadRender/KiCadRender.csproj -c Release -r ${{ matrix.rid }} --self-contained false -p:Version=${{ env.VERSION }} -o out
+
+    # Linux packaging
+    - name: Package Linux build
+      if: matrix.os == 'ubuntu-latest'
+      run: |
+        tar -czf KiCadRender-linux.tar.gz -C out .
+      shell: bash
+
+    # Windows packaging + NSIS
+    - name: Install NSIS
+      if: matrix.os == 'windows-latest'
+      run: choco install nsis -y
+
+    - name: Build NSIS installer
+      if: matrix.os == 'windows-latest'
+      run: |
+        cd Installers/Windows
+        & "C:\Program Files (x86)\NSIS\makensis.exe" KiCadRender_Setup.nsi
+
+    - name: Package Windows build
+      if: matrix.os == 'windows-latest'
+      run: |
+        powershell Compress-Archive -Path out\* -DestinationPath KiCadRender-win.zip
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ matrix.os }}-artifacts
+        path: |
+          KiCadRender-linux.tar.gz
+          KiCadRender-win.zip
+          Installers/Windows/KiCadRender-setup.exe
+        if-no-files-found: ignore
+
+  create-release:
+    needs: build-matrix
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir release
+          cp artifacts/ubuntu-latest-artifacts/KiCadRender-linux.tar.gz "release/KiCadRender-linux-${GITHUB_REF_NAME}.tar.gz"
+          cp artifacts/windows-latest-artifacts/KiCadRender-win.zip "release/KiCadRender-win-${GITHUB_REF_NAME}.zip"
+          cp artifacts/windows-latest-artifacts/Installers/Windows/KiCadRender-setup.exe "release/KiCadRender-setup-${GITHUB_REF_NAME}.exe"
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Release $GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag

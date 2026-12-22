@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/KiCadRender/KiCadRender.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/KiCadRender.Tests/KiCadRender.Tests.csproj" />
+  </Folder>
+</Solution>

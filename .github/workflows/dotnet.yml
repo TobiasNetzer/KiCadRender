@@ -1,0 +1,27 @@
+name: Build
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 11.0.x
+
+    - name: Restore dependencies
+      run: dotnet restore KiCadRender.slnx
+    - name: Build
+      run: dotnet build KiCadRender.slnx --configuration Release --no-restore
+    # The runner has no KiCad, so only the tests that do not need it run here
+    - name: Test
+      run: dotnet test KiCadRender.slnx --configuration Release --no-build --filter "Category!=RequiresKiCad"
